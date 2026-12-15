@@ -28,7 +28,8 @@
   }
   button:hover { background: #30363d; }
   button.active { background: #1f6feb; border-color: #388bfd; color: #fff; }
-  .chk { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; margin-bottom: 6px; }
+  .row label.chk { display: flex; justify-content: flex-start; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; margin-bottom: 6px; }
+  .btn-group button { white-space: nowrap; }
   .divider { border-top: 1px solid rgba(255,255,255,0.1); margin: 8px 0; }
   .help {
     position: fixed; bottom: 12px; left: 14px; z-index: 10;
@@ -46,8 +47,8 @@
 
   <div class="row">
     <label class="chk"><input id="chk-pc" type="checkbox" checked> Point Cloud (2.56M pts)</label>
+    <label class="chk"><input id="chk-wire" type="checkbox" checked> Mesh Wireframe</label>
     <label class="chk"><input id="chk-mesh" type="checkbox"> Ground Mesh (3D Terrain)</label>
-    <label class="chk" style="padding-left:20px; color:#8b949e;"><input id="chk-wire" type="checkbox"> Mesh Wireframe</label>
   </div>
 
   <div class="divider"></div>
@@ -249,7 +250,7 @@ const wireMat = new THREE.MeshBasicMaterial({
 });
 const wireMesh = new THREE.Mesh(meshGeo, wireMat);
 wireMesh.position.y = 0.03;
-wireMesh.visible = false;
+wireMesh.visible = true;
 scene.add(wireMesh);
 
 // Water plane at Z = -4.5m
