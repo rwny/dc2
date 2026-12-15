@@ -6,15 +6,27 @@
 <title>dc-2342 Point Cloud & Ground Mesh 3D Web View</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { overflow: hidden; background: #11161c; font-family: 'Segoe UI', Tahoma, sans-serif; color: #e6edf3; }
-  #canvas-container { width: 100vw; height: 100vh; }
-  #hud {
-    position: fixed; top: 14px; left: 14px; z-index: 10;
-    background: rgba(17, 22, 28, 0.88); backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
-    padding: 14px 16px; width: 278px; font-size: 13px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  html, body { overflow: hidden; width: 100%; height: 100%; background: #11161c; font-family: 'Segoe UI', Tahoma, sans-serif; color: #e6edf3; touch-action: none; }
+  #canvas-container { width: 100vw; height: 100vh; touch-action: none; }
+  #hud-toggle {
+    position: fixed; top: 12px; left: 12px; z-index: 20;
+    background: rgba(17, 22, 28, 0.90); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 8px;
+    color: #e6edf3; padding: 8px 12px; font-size: 13px; font-weight: 600;
+    cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: flex; align-items: center; gap: 6px;
   }
+  #hud-toggle:hover { background: #21262d; }
+  #hud {
+    position: fixed; top: 54px; left: 12px; z-index: 15;
+    background: rgba(17, 22, 28, 0.90); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
+    padding: 14px 16px; width: 278px; max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 70px); overflow-y: auto;
+    font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  #hud.hidden { opacity: 0; pointer-events: none; transform: translateX(-16px); }
   #hud h2 { font-size: 15px; margin-bottom: 4px; color: #58a6ff; }
   .meta { font-size: 11px; color: #8b949e; margin-bottom: 12px; }
   .row { margin-bottom: 10px; }
@@ -40,6 +52,8 @@
 </head>
 <body>
 <div id="canvas-container"></div>
+
+<button id="hud-toggle" aria-label="Toggle Menu">☰ Hide Menu</button>
 
 <div id="hud">
   <h2>dc-2342 3D Web View</h2>
@@ -191,14 +205,27 @@ scene.background = new THREE.Color(0x11161c);
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.5, 2000);
 camera.position.set(160, 140, 180);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth <= 768;
+
+// Auto-hide sidebar on mobile for full-screen 3D view
+const hudEl = document.getElementById('hud');
+const hudToggle = document.getElementById('hud-toggle');
+function setHudVisible(show) {
+  hudEl.classList.toggle('hidden', !show);
+  hudToggle.textContent = show ? '✕ Hide Menu' : '☰ Menu';
+}
+setHudVisible(!isMobile);
+hudToggle.addEventListener('click', () => setHudVisible(hudEl.classList.contains('hidden')));
+
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
 document.getElementById('canvas-container').appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.target.set(0, 0, 0);
 
 // Lights for Ground Mesh
@@ -210,10 +237,12 @@ const dirLight2 = new THREE.DirectionalLight(0x9ec5ff, 0.35);
 dirLight2.position.set(-120, 100, -100);
 scene.add(dirLight2);
 
-// Point cloud
+// Point cloud (swap BufferAttributes instead of copying to save mobile RAM)
+const rgbAttr = new THREE.BufferAttribute(rgbColors, 3);
+const elevAttr = new THREE.BufferAttribute(elevColors, 3);
 const geometry = new THREE.BufferGeometry();
 geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-geometry.setAttribute('color', new THREE.BufferAttribute(rgbColors.slice(), 3));
+geometry.setAttribute('color', rgbAttr);
 
 const material = new THREE.PointsMaterial({
   size: 1.5,
@@ -301,13 +330,11 @@ ptSlider.addEventListener('input', () => {
 const btnRgb = document.getElementById('btn-rgb');
 const btnElev = document.getElementById('btn-elev');
 btnRgb.addEventListener('click', () => {
-  geometry.attributes.color.array.set(rgbColors);
-  geometry.attributes.color.needsUpdate = true;
+  geometry.setAttribute('color', rgbAttr);
   btnRgb.classList.add('active'); btnElev.classList.remove('active');
 });
 btnElev.addEventListener('click', () => {
-  geometry.attributes.color.array.set(elevColors);
-  geometry.attributes.color.needsUpdate = true;
+  geometry.setAttribute('color', elevAttr);
   btnElev.classList.add('active'); btnRgb.classList.remove('active');
 });
 
